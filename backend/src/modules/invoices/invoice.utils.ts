@@ -1,4 +1,6 @@
+import { Types } from 'mongoose';
 import type { ILineItem } from './invoice.model.js';
+import { InvoiceCounter } from './invoice-counter.model.js';
 
 export interface LineItemInput {
   description: string;
@@ -30,23 +32,19 @@ export function computeTotals(subtotalCents: number, taxRateBps: number) {
   return { taxAmountCents, totalCents };
 }
 
+/** Atomically allocates the next invoice number for a user/year pair. */
 export async function generateInvoiceNumber(userId: string): Promise<string> {
-  const { Invoice } = await import('./invoice.model.js');
   const year = new Date().getFullYear();
-  const prefix = `INV-${year}-`;
 
-  const latest = await Invoice.findOne({
-    userId,
-    invoiceNumber: { $regex: `^${prefix}` },
-  })
-    .sort({ invoiceNumber: -1 })
-    .select('invoiceNumber')
-    .lean();
+  const counter = await InvoiceCounter.findOneAndUpdate(
+    { userId: new Types.ObjectId(userId), year },
+    { $inc: { seq: 1 } },
+    { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true },
+  );
 
-  const lastSeq = latest?.invoiceNumber
-    ? parseInt(latest.invoiceNumber.replace(prefix, ''), 10)
-    : 0;
+  if (!counter) {
+    throw new Error('Failed to allocate invoice number');
+  }
 
-  const nextSeq = (Number.isNaN(lastSeq) ? 0 : lastSeq) + 1;
-  return `${prefix}${String(nextSeq).padStart(4, '0')}`;
+  return `INV-${year}-${String(counter.seq).padStart(4, '0')}`;
 }

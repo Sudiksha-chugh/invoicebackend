@@ -20,7 +20,6 @@ export function createApp() {
       environment: env.NODE_ENV,
       tracesSampleRate: env.NODE_ENV === 'production' ? 0.1 : 1.0,
     });
-    Sentry.setupExpressErrorHandler(app);
   }
 
   app.get('/health', (_req, res) => {
@@ -74,6 +73,11 @@ export function createApp() {
   app.use('/api', globalLimiter);
   app.use('/api/v1/auth', authLimiter);
   app.use('/api/v1', router);
+
+  if (env.SENTRY_DSN) {
+    Sentry.setupExpressErrorHandler(app);
+  }
+
   app.use(errorHandler);
 
   return app;

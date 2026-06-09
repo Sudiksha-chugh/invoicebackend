@@ -59,7 +59,13 @@ export async function softDeleteAccount(userId: string) {
 
   const now = new Date();
   await Promise.all([
-    User.updateOne({ _id: userId }, { isDeleted: true, deletedAt: now, refreshTokenHash: undefined }),
+    User.updateOne(
+      { _id: userId },
+      {
+        $set: { isDeleted: true, deletedAt: now },
+        $unset: { refreshTokenHash: '', previousRefreshTokenHash: '' },
+      },
+    ),
     Client.updateMany({ userId }, { isDeleted: true, deletedAt: now }),
     Invoice.updateMany({ userId }, { isDeleted: true, deletedAt: now }),
   ]);

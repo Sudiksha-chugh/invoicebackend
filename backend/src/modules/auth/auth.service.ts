@@ -47,9 +47,22 @@ function toAuthResponse(user: InstanceType<typeof User>) {
   };
 }
 
+async function clearRefreshTokenHashes(userId: string) {
+  await User.updateOne(
+    { _id: userId },
+    { $unset: { refreshTokenHash: '', previousRefreshTokenHash: '' } },
+  );
+}
+
 async function storeRefreshToken(userId: string, refreshToken: string) {
   const refreshTokenHash = await bcrypt.hash(refreshToken, BCRYPT_ROUNDS);
-  await User.updateOne({ _id: userId }, { refreshTokenHash, previousRefreshTokenHash: undefined });
+  await User.updateOne(
+    { _id: userId },
+    {
+      $set: { refreshTokenHash },
+      $unset: { previousRefreshTokenHash: '' },
+    },
+  );
 }
 
 function assertNotLocked(user: InstanceType<typeof User>) {
@@ -112,7 +125,10 @@ export async function login(
     throw new AppError('Invalid email or password', 401, 'UNAUTHORIZED');
   }
 
-  await User.updateOne({ _id: user._id }, { failedLoginAttempts: 0, lockedUntil: undefined });
+  await User.updateOne(
+    { _id: user._id },
+    { $set: { failedLoginAttempts: 0 }, $unset: { lockedUntil: '' } },
+  );
 
   const refreshToken = signRefreshToken(user._id.toString());
   await storeRefreshToken(user._id.toString(), refreshToken);
@@ -144,10 +160,7 @@ export async function refresh(refreshToken: string | undefined, res: Response) {
     if (user.previousRefreshTokenHash) {
       const matchesPrevious = await bcrypt.compare(refreshToken, user.previousRefreshTokenHash);
       if (matchesPrevious) {
-        await User.updateOne(
-          { _id: user._id },
-          { refreshTokenHash: undefined, previousRefreshTokenHash: undefined },
-        );
+        await clearRefreshTokenHashes(user._id.toString());
         clearRefreshCookie(res);
         throw new AppError('Refresh token reuse detected', 401, 'REFRESH_TOKEN_INVALID');
       }
@@ -171,9 +184,6 @@ export async function refresh(refreshToken: string | undefined, res: Response) {
 }
 
 export async function logout(userId: string, res: Response) {
-  await User.updateOne(
-    { _id: userId },
-    { refreshTokenHash: undefined, previousRefreshTokenHash: undefined },
-  );
+  await clearRefreshTokenHashes(userId);
   clearRefreshCookie(res);
 }

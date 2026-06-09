@@ -1,0 +1,11 @@
+{
+  "id": "invoice-local-env",
+  "name": "Invoice API - Local",
+  "values": [
+    { "key": "baseUrl", "value": "http://localhost:5000", "enabled": true },
+    { "key": "accessToken", "value": "", "enabled": true },
+    { "key": "clientId", "value": "", "enabled": true },
+    { "key": "invoiceId", "value": "", "enabled": true }
+  ],
+  "_postman_variable_scope": "environment"
+}
